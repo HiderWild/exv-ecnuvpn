@@ -1,4 +1,29 @@
+# Build
 build/
-.cache/
-.DS_Store
+cmake-build-*/
 *.o
+*.d
+exv
+
+# Generated files
+src/webui_assets.hpp
+
+# IDE / editor
+.cache/
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+
+# Dependencies
+node_modules/
+package-lock.json
+
+# OMC / Work
+
+# Legacy
+bash/
+cminst.sh
+walkthrough.md
