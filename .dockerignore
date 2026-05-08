@@ -1,0 +1,7 @@
+build/
+__pycache__/
+.git/
+.work/
+work/
+docs/
+*.md
