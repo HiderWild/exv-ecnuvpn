@@ -32,6 +32,9 @@ runtime/*
 
 # OMC / Work
 
+# Sync conflict artifacts
+*sync-conflict*
+
 # Legacy
 bash/
 cminst.sh
