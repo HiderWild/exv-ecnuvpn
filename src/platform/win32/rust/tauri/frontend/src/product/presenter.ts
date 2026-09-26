@@ -20,6 +20,7 @@ import type {
   ProductNetworkResources,
   ProductProxyTun,
   ProductReconnect,
+  ProductSelfHeal,
   ProductService,
   ProductServiceMode,
   ProductServiceState,
@@ -159,6 +160,62 @@ function reconnectFor(snapshot: RuntimeSnapshot): ProductReconnect {
   };
 }
 
+/**
+ * 自愈文案表（2026-09-05 host 自愈进展 UI 计划 §4.5，冻结，用户可读）。
+ *
+ * `failed` 档必须写「重启应用」而非裸「重新连接」（冻结理由）：respawn 失败路径
+ * composition 不重建，admission 关闭 + `Reconciling` 相位下用户点连接会被
+ * `ConnectRefused` → `failed_precondition` 拒绝，重启应用是唯一恢复路径——裸
+ * 「重新连接」承诺了代码做不到的事。
+ */
+const SELF_HEAL_COPY: Record<"respawning" | "succeeded" | "failed" | "unknown", string> = {
+  respawning: "检测到服务组件异常退出，正在自动恢复引擎…",
+  succeeded: "引擎已自动恢复；本次连接已断开，请重新连接。",
+  failed: "引擎自动恢复失败，请重启应用后重新连接；若重复失败，请查看日志并反馈。",
+  unknown: "引擎正在自动恢复（状态未知），请稍候或查看日志。",
+};
+
+/** 解析 wire `stage` 字符串为穷举档位（未知码 fail-safe → "unknown"，不伪造完成/失败）。 */
+function parseSelfHealStage(raw: string): "respawning" | "succeeded" | "failed" | "unknown" {
+  switch (raw) {
+    case "respawning":
+    case "succeeded":
+    case "failed":
+      return raw;
+    default:
+      return "unknown";
+  }
+}
+
+/**
+ * EXV_UNFREEZE 2026-09-05：快照 `self_heal` → 产品自愈进展（计划 §4.5 渲染规则）。
+ *
+ * 规则 1：null/undefined → `{ active: false }`；规则 3（显示抑制）：`succeeded` 且
+ * runtime 为 connecting/awaiting_interaction/connected（用户已重连、host 清除尚未
+ * 到达的竞态窗口）→ 按 `{ active: false }` 渲染；规则 4：未知 stage 字符串 →
+ * `unknown` 档。`respawning`/`failed` 不抑制（它们本身即真实状态的解释行）。
+ */
+function selfHealFor(snapshot: RuntimeSnapshot): ProductSelfHeal {
+  const wire = snapshot.self_heal;
+  if (wire === null || wire === undefined) {
+    return { active: false };
+  }
+  const stage = parseSelfHealStage(wire.stage);
+  if (
+    stage === "succeeded" &&
+    (snapshot.runtime.state === "connecting" ||
+      snapshot.runtime.state === "awaiting_interaction" ||
+      snapshot.runtime.state === "connected")
+  ) {
+    return { active: false };
+  }
+  const description = SELF_HEAL_COPY[stage];
+  if (stage === "failed") {
+    return { active: true, stage, description, errorCode: wire.error_code };
+  }
+  return { active: true, stage, description };
+}
+
 function metricsFor(snapshot: RuntimeSnapshot, nowMs: number): ProductMetricsDisplay | null {
   if (snapshot.runtime.state !== "connected") {
     return null;
@@ -195,6 +252,17 @@ function metricsFor(snapshot: RuntimeSnapshot, nowMs: number): ProductMetricsDis
   };
 }
 
+/**
+ * 归一化 connectionInfo：trim 后空串归 `null`，不产生零长度显示。
+ * 行为冻结为现状（§4.3），本函数只做 trim/空串归 null，不改逻辑、不重试、不回退旧值。
+ *
+ * 两级占位契约（2026-09-05-product-ui-unimplemented-fields-plan §4.2，冻结）：
+ * 三字段全部**有数据口**（config 非秘密项 `username`/`server` + `tunnel_address`
+ * 本地适配器探测）→ `null` 一律渲染为「—」（有口值缺档），绝不渲染「未实现」
+ * （无数据口档——那三个字段有口，「未实现」会变成谎言）；「未实现」档在产品中的
+ * 唯一活跃代表是 networkResources（S1.5 owner，见 `networkResourcesFor`），
+ * 该字段永不回落「—」。
+ */
 function connectionInfoFor(info: ProductConnectionInfo): ProductConnectionInfo {
   const clean = (value: string | null | undefined): string | null => {
     const trimmed = value?.trim();
@@ -251,7 +319,12 @@ function serviceFor(snapshot: RuntimeSnapshot): ProductService {
   return { status, mode };
 }
 
-/** 网络资源状态（S1.5 三 owner）：快照 wire 未携带 → `available: false` 占位，不伪造。 */
+/**
+ * 网络资源状态（S1.5 三 owner）：快照 wire 未携带 → **无任何数据口**，
+ * `available: false` 占位，不伪造 owner 状态。
+ * 两级占位契约（§4.2）的「未实现」档：无口的字段固定语义为「未实现」
+ * （不可点击、非故障/警告语义），永不回落「—」，直至 S1.5 owner 状态真正接线。
+ */
 function networkResourcesFor(): ProductNetworkResources {
   return { available: false };
 }
@@ -291,6 +364,7 @@ export function present(
 
   return {
     coreStatus,
+    operationId: snapshot.operation_id?.trim() || null,
     status: productStatus(runtime),
     severity: copy.severity,
     title: copy.title,
@@ -302,6 +376,7 @@ export function present(
     proxyTun: proxyTunFor(snapshot),
     systemProxy: systemProxyFor(snapshot),
     reconnect,
+    selfHeal: selfHealFor(snapshot),
     service: serviceFor(snapshot),
     networkResources: networkResourcesFor(),
     connectEnabled: stateUi.connectEnabled,

@@ -2,7 +2,7 @@ import type { ProductUiState } from "./types";
 
 export type ProductConnectionActionKind = "connect" | "stop" | "none";
 
-export type ProductConnectionActionLabel = "连接" | "取消" | "断开" | "重试" | "处理中";
+export type ProductConnectionActionLabel = "连接" | "取消" | "断开" | "重试" | "继续" | "连接中" | "断开中" | "处理中";
 
 export interface ProductConnectionAction {
   kind: ProductConnectionActionKind;
@@ -28,5 +28,14 @@ export function connectionActionFor(ui: ProductUiState): ProductConnectionAction
       enabled: true,
     };
   }
-  return { kind: "none", label: "处理中", enabled: false };
+  // 两键全禁 = 在途占位。按钮文案对齐标题词表：connecting→「连接中」、
+  // stopping→「断开中」（presenter 标题同为「断开中」），不再统一回落到
+  // 与两键无关的「处理中」。
+  const inFlightLabel =
+    ui.status === "connecting" || ui.status === "awaiting"
+      ? "连接中"
+      : ui.status === "stopping"
+        ? "断开中"
+        : "处理中";
+  return { kind: "none", label: inFlightLabel, enabled: false };
 }

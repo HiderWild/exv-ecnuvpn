@@ -2,13 +2,27 @@
 import type { ProductUiState } from "../product/types";
 import ConnectionActionButton from "./ConnectionActionButton.vue";
 
-defineProps<{
+const props = withDefaults(defineProps<{
   state: ProductUiState;
   description: string;
   busy: boolean;
+  /** 由页面按“服务明确未安装且连接空闲”这一业务条件决定是否展示。 */
+  showAutoInstallOption?: boolean;
+  autoInstall?: boolean;
+}>(), {
+  showAutoInstallOption: false,
+  autoInstall: false,
+});
+
+const emit = defineEmits<{
+  action: [];
+  settings: [];
+  "update:autoInstall": [value: boolean];
 }>();
 
-const emit = defineEmits<{ action: [] }>();
+function updateAutoInstall(event: Event): void {
+  emit("update:autoInstall", (event.target as HTMLInputElement).checked);
+}
 </script>
 
 <template>
@@ -20,120 +34,45 @@ const emit = defineEmits<{ action: [] }>();
     aria-labelledby="connection-state-title"
   >
     <div class="product-connection-hero__copy">
-      <h1 id="connection-state-title">{{ state.title }}</h1>
-      <p v-if="description">{{ description }}</p>
+      <h1 id="connection-state-title" tabindex="-1" aria-live="polite" aria-atomic="true">{{ state.title }}</h1>
+      <p v-if="description" aria-live="polite" aria-atomic="true">{{ description }}</p>
+      <div v-if="state.status === 'idle' || state.status === 'failed'" class="connection-target">
+        <button type="button" @click="emit('settings')">连接设置 <span aria-hidden="true">↗</span></button>
+      </div>
+      <label
+        v-if="props.showAutoInstallOption"
+        class="product-connection-hero__auto-install"
+        data-testid="hero-auto-install-option"
+      >
+        <input
+          type="checkbox"
+          data-testid="hero-auto-install"
+          :checked="props.autoInstall"
+          :disabled="busy"
+          @change="updateAutoInstall"
+        >
+        <span>安装服务后连接</span>
+      </label>
     </div>
 
     <div class="product-connection-hero__action">
-      <span class="product-connection-hero__signal" aria-hidden="true" />
+
       <ConnectionActionButton :state="state" :busy="busy" @action="emit('action')" />
     </div>
   </section>
 </template>
 
 <style scoped>
-.product-connection-hero {
-  margin-top: var(--product-page-top-gap);
-  display: grid;
-  min-height: 148px;
-  grid-template-columns: minmax(0, 1fr) 150px;
-  align-items: center;
-  gap: var(--space-5);
-  overflow: hidden;
-  padding: var(--space-5) var(--space-6);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--accent) 11%, transparent), transparent 58%),
-    var(--surface-panel);
-}
-
-.product-connection-hero__copy {
-  min-width: 0;
-}
-
-.product-connection-hero h1 {
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-size: clamp(22px, 2.1vw, 30px);
-  letter-spacing: -0.025em;
-  line-height: 1.1;
-}
-
-.product-connection-hero__copy > p:last-child {
-  max-width: 44rem;
-  margin: 8px 0 0;
-  color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.45;
-}
-
-.product-connection-hero__action {
-  position: relative;
-  display: grid;
-  min-height: 96px;
-  place-items: center;
-}
-
-.product-connection-hero__signal {
-  position: absolute;
-  width: 94px;
-  height: 94px;
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border-subtle));
-  border-radius: 50%;
-  opacity: 0.78;
-}
-
-.product-connection-hero__signal::before,
-.product-connection-hero__signal::after {
-  position: absolute;
-  inset: 10px;
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
-  border-radius: inherit;
-  content: "";
-}
-
-.product-connection-hero__signal::after {
-  inset: 22px;
-  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
-}
-
-.product-connection-hero__action :deep(.connection-action) {
-  position: relative;
-  z-index: 1;
-  min-width: 112px;
-  min-height: 42px;
-  box-shadow: var(--shadow-raised);
-}
-
-.product-connection-hero[data-status="connected"] .product-connection-hero__signal {
-  border-color: color-mix(in srgb, var(--state-success) 55%, var(--border-subtle));
-}
-
-.product-connection-hero[data-status="connecting"] .product-connection-hero__signal,
-.product-connection-hero[data-status="awaiting"] .product-connection-hero__signal,
-.product-connection-hero[data-status="stopping"] .product-connection-hero__signal,
-.product-connection-hero[data-status="reconciling"] .product-connection-hero__signal {
-  animation: product-hero-signal 1.6s ease-in-out infinite;
-}
-
-@keyframes product-hero-signal {
-  0%, 100% { transform: scale(0.96); opacity: 0.48; }
-  50% { transform: scale(1.04); opacity: 0.9; }
-}
-
-@media (max-width: 560px) {
-  .product-connection-hero {
-    grid-template-columns: 1fr;
-  }
-
-  .product-connection-hero__action {
-    justify-content: start;
-  }
-}
-
-.motion-reduced .product-connection-hero__signal,
-[data-motion="reduced"] .product-connection-hero__signal {
-  animation: none !important;
-}
+.product-connection-hero { margin-top:var(--product-page-top-gap); display:flex; min-height:88px; flex:none; align-items:center; justify-content:space-between; gap:24px; padding:12px 0 24px; border-bottom:1px solid var(--border-subtle); }
+.product-connection-hero__copy { min-width:0; }
+.product-connection-hero h1 { margin:0; font-size:28px; letter-spacing:-.025em; line-height:1.25; font-weight:650; }
+.product-connection-hero__copy > p { max-width:44rem; margin:8px 0 0; color:var(--text-secondary); font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.product-connection-hero__auto-install { display:inline-flex; align-items:center; gap:8px; margin-top:12px; color:var(--text-secondary); font-size:13px; }
+.product-connection-hero__auto-install input { width:16px; height:16px; margin:0; accent-color:var(--accent); }
+.product-connection-hero__action { flex:none; }
+.product-connection-hero__action :deep(.connection-action) { min-width:104px; min-height:40px; }
+.product-connection-hero[data-status="connected"] :deep(.connection-action) { background:var(--surface-panel); color:var(--text-primary); border-color:var(--border-strong); }
+.product-connection-hero[data-severity="error"] h1,.product-connection-hero[data-severity="blocking"] h1 { color:var(--state-danger); }
+.connection-target { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin-top:10px; color:var(--text-secondary); font-size:12px; }
+.connection-target > button { background:transparent; border:0; min-height:26px; padding:2px 0; color:var(--accent-strong); font-size:12px; }
 </style>

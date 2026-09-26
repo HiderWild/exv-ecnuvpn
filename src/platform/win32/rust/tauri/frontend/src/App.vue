@@ -1,16 +1,29 @@
 <script setup lang="ts">
-import { computed, inject, ref, type Component } from "vue";
+import { computed, inject, onMounted, provide, ref, type Component } from "vue";
 import ConnectPage from "./pages/ConnectPage.vue";
 import LogsPage from "./pages/LogsPage.vue";
 import SettingsPage from "./pages/SettingsPage.vue";
 import AboutPage from "./pages/AboutPage.vue";
 import ProductWindowFrame from "./components/ProductWindowFrame.vue";
+import ConnectionInteractionHost from "./components/ConnectionInteractionHost.vue";
 import MinimalConnectionView from "./components/MinimalConnectionView.vue";
 import ToastStack from "./components/ToastStack.vue";
+import QuickStartDialog from "./components/QuickStartDialog.vue";
+import ServiceOperationOverlay from "./components/ServiceOperationOverlay.vue";
+import { kernel, type ConfigPayload } from "./lib/ipc";
 import { APPEARANCE_KEY } from "./product/appearance";
-import { connectionActionFor } from "./product/connection-action";
+import { quickStartShouldOpen } from "./product/quick-start";
 import { PRODUCT_RUNTIME_KEY } from "./product/runtime";
+import { createServiceOperationCoordinator, SERVICE_OPERATION_KEY } from "./product/service-operations";
 import { WINDOW_CHROME_PORT_KEY } from "./product/window-chrome";
+
+const props = withDefaults(defineProps<{
+  /** 主入口在 Core gateway 就绪后读取的配置健康结论；测试可注入真实形状的回复。 */
+  loadQuickStart?: () => Promise<ConfigPayload>;
+}>(), {
+  loadQuickStart: () => kernel.configGet(),
+});
+const emit = defineEmits<{ startupReady: [] }>();
 
 type PageKey = "connect" | "logs" | "settings" | "about";
 
@@ -25,100 +38,60 @@ const current = ref<PageKey>("connect");
 const currentComponent = computed(() => pages.find((p) => p.key === current.value)!.component);
 const appearance = inject(APPEARANCE_KEY)!;
 const chrome = inject(WINDOW_CHROME_PORT_KEY)!;
-const runtime = inject(PRODUCT_RUNTIME_KEY)!;
 const mode = computed(() => appearance.state.value.mode);
-const productState = computed(() => runtime.state.value);
-const minimalAction = computed(() => connectionActionFor(productState.value));
+const quickStartOpen = ref(false);
+// ConfigGet 会把缺失配置初始化落盘；先保留首次结论，再允许子组件读取。
+const startupReady = ref(false);
+const runtime = inject(PRODUCT_RUNTIME_KEY)!;
+const serviceOperations = createServiceOperationCoordinator((action) => runtime.serviceControl(action));
+provide(SERVICE_OPERATION_KEY, serviceOperations);
 
-async function runMinimalAction(): Promise<void> {
-  const action = minimalAction.value;
-  if (!action.enabled) return;
-  if (action.kind === "connect") await runtime.connect();
-  if (action.kind === "stop") await runtime.stop();
+async function finishQuickStart(): Promise<void> {
+  await runtime.configurationChanged({ strict: true });
+  quickStartOpen.value = false;
 }
+
+onMounted(async () => {
+  try {
+    quickStartOpen.value = quickStartShouldOpen(await props.loadQuickStart());
+  } catch (error) {
+    // Core gateway 不可用时不以账户、连接状态或默认值猜测首次启动；保持主界面可用。
+    console.error("快速入门配置状态读取失败", error);
+  } finally {
+    startupReady.value = true;
+    emit("startupReady");
+  }
+});
 </script>
 
 <template>
-  <ProductWindowFrame :mode="mode" :chrome="chrome" :appearance="appearance" :current-page="current" @navigate="current = $event">
-    <MinimalConnectionView
-      v-if="mode === 'minimal'"
-      :state="productState"
-      :action="minimalAction"
-      @run="runMinimalAction"
-    />
-    <main v-else class="content"><component :is="currentComponent" /></main>
-  </ProductWindowFrame>
-  <ToastStack />
+  <ConnectionInteractionHost v-if="startupReady" v-slot="{ state, action, run, minimal, initialUsername, initialServer, rememberPassword, hasStoredPassword, credentialError }">
+    <ProductWindowFrame :mode="mode" :chrome="chrome" :appearance="appearance" :current-page="current" @navigate="current = $event">
+      <MinimalConnectionView
+        v-if="minimal && state"
+        :state="state"
+        :action="action"
+        :initial-username="initialUsername"
+        :initial-server="initialServer"
+        :remember-password="rememberPassword"
+        :has-stored-password="hasStoredPassword"
+        :credential-error="credentialError"
+        @run="run"
+      />
+      <div v-else class="content"><component :is="currentComponent" @navigate="current = $event" /></div>
+    </ProductWindowFrame>
+  </ConnectionInteractionHost>
+  <ToastStack :mode="mode" />
+  <QuickStartDialog
+    :open="quickStartOpen"
+    :after-core-saved="finishQuickStart"
+    @skip="quickStartOpen = false"
+  />
+  <Teleport to="body">
+    <ServiceOperationOverlay :visible="serviceOperations.busy.value" :label="serviceOperations.label.value" />
+  </Teleport>
 </template>
 
 <style scoped>
-.shell {
-  display: flex;
-  height: 100%;
-}
-.sidebar {
-  width: 180px;
-  flex: none;
-  background: var(--bg-2);
-  border-right: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  padding: 16px 12px;
-  gap: 8px;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 6px 16px;
-}
-.brand-mark {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 3px solid var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-dim);
-}
-.brand-name {
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
-}
-.nav-item {
-  text-align: left;
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  padding: 9px 10px;
-  color: var(--text-dim);
-}
-.nav-item:hover {
-  background: var(--panel);
-  color: var(--text);
-}
-.nav-item.active {
-  background: var(--panel);
-  color: var(--text);
-  border-left: 2px solid var(--accent);
-}
-.sidebar-foot {
-  font-size: 12px;
-  padding: 4px 6px;
-}
-.content {
-  flex: 1;
-  min-width: 0;
-  /* 对齐 C++ 布局：content 是固定可视高容器（h-full + overflow-hidden），不随内容撑高。
-     上下内边距取消（只留左右 28px）：设置/日志页不再需要负 margin 爬升，banner 落在
-     外层 .product-content 的 24px 上边距处、底部无额外空隙（此前 -48px 爬升导致头部
-     被裁剪 + 底边距虚大）。页面内部自行管理滚动。 */
-  height: 100%;
-  overflow: hidden;
-  padding: 0 28px;
-}
+.content { min-width:0; height:100%; overflow:hidden; }
 </style>

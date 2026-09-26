@@ -12,6 +12,14 @@ export function selectRuntimeSource(dev: boolean, search: string): RuntimeSource
   return dev && new URLSearchParams(search).get("preview") === "1" ? "mock" : "real";
 }
 
+/** 复现各视觉状态只作用于明确标记的开发预览，不进入生产数据链。 */
+export function selectPreviewStatus(dev: boolean, search: string): ProductStatus {
+  if (selectRuntimeSource(dev, search) !== "mock") return "idle";
+  const status = new URLSearchParams(search).get("state");
+  return ["idle", "connecting", "awaiting", "connected", "stopping", "reconciling", "failed"].includes(status ?? "")
+    ? status as ProductStatus : "idle";
+}
+
 function mockSnapshot(status: ProductStatus, nowMs: number): RuntimeSnapshot {
   const base = {
     monotonic_tick: 1,
@@ -100,6 +108,7 @@ export function createMockRuntime(
     source: "mock",
     state,
     async start(): Promise<void> {},
+    async configurationChanged(): Promise<void> {},
     async connect(): Promise<void> {
       setStatus("connecting");
     },

@@ -1,7 +1,8 @@
-//! 运行期统计镜像（P5-c：UI 展示 rx/tx 速度、累计流量、延迟与阶段）。
+//! 运行期统计镜像（productization P5-3 已落地：UI 展示 rx/tx 速度、累计流量、
+//! 延迟与阶段）。
 //!
-//! 数据契约源：host `exv-core/src/stats.rs::RuntimeStats`（P5-b core 侧
-//! 归一化后的权威统计：累计字节增量 / 时间间隔的速度归一化 + 累计流量透传）。
+//! 数据契约源：host `exv-core/src/stats.rs::RuntimeStats`（core 侧归一化后的权威
+//! 统计：累计字节增量 / 时间间隔的速度归一化 + 累计流量透传）。
 //! 本模块是它的 UI 侧 serde 镜像——字段名与 host 一致，snake_case，供 Command 返回
 //! 与 Event payload 复用。
 //!
@@ -32,13 +33,13 @@ pub enum StatsPhase {
     Failed,
 }
 
-/// 运行期统计的 UI 视图（mirror host `crate::stats::RuntimeStats`，P5-b 归一化后）。
+/// 运行期统计的 UI 视图（mirror host `crate::stats::RuntimeStats`，core 归一化后）。
 ///
 /// `rx_bytes`/`tx_bytes` 为累计权威字节（透传）；`rx_rate_bps`/`tx_rate_bps` 为
 /// core 归一化速度（累计增量 / 时间间隔，UI 不做任何再归一化——core 是唯一语义
 /// 网关）；`latency_ms` 往返延迟（0 = 未知）；`phase` 粗粒度阶段；`engine_sequence`
-/// 为 engine 样本序号；`sample_tick` 与 wire 事件同一 monotonic tick 轴（P5-b
-/// `EventBus::publish_stats` 铸造）。
+/// 为 engine 样本序号；`sample_tick` 与 wire 事件同一 monotonic tick 轴
+/// （`EventBus::publish_stats` 铸造）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuntimeStats {
     /// 累计接收字节（engine 权威）。
@@ -57,21 +58,6 @@ pub struct RuntimeStats {
     pub engine_sequence: u64,
     /// 发布时的事件总线 tick（与 wire 事件同一 tick 轴；0 = 尚未发布）。
     pub sample_tick: u64,
-}
-
-impl StatsPhase {
-    /// 前端展示名（中文；前端默认语言为中文）。
-    #[allow(dead_code)]
-    pub fn display_name(self) -> &'static str {
-        match self {
-            Self::Unspecified => "未知",
-            Self::Idle => "空闲",
-            Self::Connecting => "连接中",
-            Self::Connected => "已连接",
-            Self::Stopping => "停止中",
-            Self::Failed => "失败",
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------

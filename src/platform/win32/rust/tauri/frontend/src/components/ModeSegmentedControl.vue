@@ -17,7 +17,7 @@ const options: ReadonlyArray<{ value: WindowModePreference; label: string }> = [
 ];
 
 function selectMode(value: WindowModePreference): void {
-  if (props.disabled || value === props.modelValue) return;
+  if (props.disabled) return;
   emit("update:modelValue", value);
 }
 </script>

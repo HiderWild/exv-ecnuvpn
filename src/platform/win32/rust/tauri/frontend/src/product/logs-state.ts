@@ -16,10 +16,25 @@ export const logCursor = ref(0);
 export const loadedOnce = ref(false);
 export const loading = ref(false);
 export const error = ref(false);
+/** null 表示全部等级（包括后来出现的新等级）；空数组表示没有选择。 */
+export const selectedLevels = ref<string[] | null>(null);
+export const searchQuery = ref("");
+/** 浏览状态与日志缓存同寿命，切页或切换窗口模式不会重置。 */
+export const followLatest = ref(true);
+export const expandedLogKeys = ref(new Set<string>());
+export const logViewport = ref({ top: 0, left: 0, anchorKey: null as string | null, anchorOffset: 0 });
+export const LOG_WINDOW_LIMIT = 2_000;
 
 /** 事件去重键（增量与实时订阅合并时的重复保护）。 */
 export function logEventKey(entry: LogEvent): string {
-  return `${entry.timestamp_ms}|${entry.level}|${entry.code}|${entry.message}`;
+  return JSON.stringify([
+    entry.timestamp_ms,
+    entry.level,
+    entry.component,
+    entry.code,
+    entry.message,
+    Object.entries(entry.fields).sort(([left], [right]) => left.localeCompare(right)),
+  ]);
 }
 
 /**
@@ -51,4 +66,9 @@ export function resetLogsState(): void {
   loadedOnce.value = false;
   loading.value = false;
   error.value = false;
+  selectedLevels.value = null;
+  searchQuery.value = "";
+  followLatest.value = true;
+  expandedLogKeys.value = new Set();
+  logViewport.value = { top: 0, left: 0, anchorKey: null, anchorOffset: 0 };
 }

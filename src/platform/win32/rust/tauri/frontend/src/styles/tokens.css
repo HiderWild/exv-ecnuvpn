@@ -12,20 +12,20 @@
   --space-5: 20px;
   --space-6: 24px;
   /* 产品主页面共用的顶部留白：保留两档常规间距，避免各页自行漂移。 */
-  --product-page-top-gap: calc(2 * var(--space-5));
+  --product-page-top-gap: 32px;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
 
-  --surface-canvas: #f4f6f8;
+  --surface-canvas: #f7f8fa;
   --surface-panel: #ffffff;
-  --surface-subtle: #edf1f5;
+  --surface-subtle: #f0f2f5;
   --surface-raised: #ffffff;
   --text-primary: #182230;
   --text-secondary: #4f6073;
-  --text-tertiary: #68788a;
-  --border-subtle: #cad3dd;
-  --border-strong: #9eacbb;
+  --text-tertiary: #617083;
+  --border-subtle: #dce1e7;
+  --border-strong: #7b8796;
   --focus-ring: #145fc8;
   --state-success: #147653;
   --state-warning: #985f00;
@@ -56,15 +56,15 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --surface-canvas: #111a22;
-  --surface-panel: #192631;
-  --surface-subtle: #15202a;
-  --surface-raised: #21303d;
+  --surface-canvas: #13181f;
+  --surface-panel: #1b222b;
+  --surface-subtle: #171e26;
+  --surface-raised: #242e39;
   --text-primary: #f1f5f9;
   --text-secondary: #bdc9d6;
   --text-tertiary: #9aaaba;
-  --border-subtle: #3a4a59;
-  --border-strong: #647588;
+  --border-subtle: #323e4b;
+  --border-strong: #708297;
   --focus-ring: #a9c8ff;
   --state-success: #4bc994;
   --state-warning: #f4ba5b;
@@ -79,15 +79,15 @@
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     color-scheme: dark;
-    --surface-canvas: #111a22;
-    --surface-panel: #192631;
-    --surface-subtle: #15202a;
-    --surface-raised: #21303d;
+    --surface-canvas: #13181f;
+    --surface-panel: #1b222b;
+    --surface-subtle: #171e26;
+    --surface-raised: #242e39;
     --text-primary: #f1f5f9;
     --text-secondary: #bdc9d6;
     --text-tertiary: #9aaaba;
-    --border-subtle: #3a4a59;
-    --border-strong: #647588;
+    --border-subtle: #323e4b;
+    --border-strong: #708297;
     --focus-ring: #a9c8ff;
     --state-success: #4bc994;
     --state-warning: #f4ba5b;

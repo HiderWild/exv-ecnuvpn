@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 
 import type { ProductUiState } from "../product/types";
+import { uiPreferencesState } from "../product/ui-prefs";
 import TrafficMetricsPanel from "./TrafficMetricsPanel.vue";
 
 const props = defineProps<{
@@ -14,12 +15,10 @@ const availableMetrics = computed(() =>
 );
 const connectionInfo = computed(() => props.state.connectionInfo);
 const displayMetric = (value: string | null | undefined): string => value ?? "—";
-const systemProxyEnabled = computed(() =>
-  props.state.systemProxy.status === "manual" ||
-  props.state.systemProxy.status === "automatic" ||
-  props.state.systemProxy.status === "mixed",
-);
-const proxyTunEnabled = computed(() => props.state.proxyTun.status === "detected");
+/** 连接时延显示开关（已生效偏好）：关闭时不渲染该行（默认关闭）。 */
+const showLatency = computed(() => uiPreferencesState().value.show_latency);
+const serverExpanded = ref(false);
+watch(connected, (value) => { if (!value) serverExpanded.value = false; });
 </script>
 
 <template>
@@ -41,13 +40,13 @@ const proxyTunEnabled = computed(() => props.state.proxyTun.status === "detected
           <dd>{{ displayMetric(state.metrics?.online) }}</dd>
         </div>
         <div class="info-row">
-          <dt>连接账户</dt>
+          <dt>配置账号</dt>
           <dd>{{ connectionInfo.account ?? "—" }}</dd>
         </div>
       </dl>
 
       <dl class="info-list connection-details-list">
-        <div class="info-row" data-testid="connection-latency">
+        <div v-if="showLatency" class="info-row" data-testid="connection-latency">
           <dt>连接时延</dt>
           <dd>{{ displayMetric(availableMetrics?.latency) }}</dd>
         </div>
@@ -60,33 +59,14 @@ const proxyTunEnabled = computed(() => props.state.proxyTun.status === "detected
           <dd>{{ state.reconnect.currentAttempt }}</dd>
         </div>
         <div class="info-row info-row--vpn-server" data-testid="connection-vpn-server">
-          <dt>VPN 服务器</dt>
-          <dd :title='connectionInfo.vpnServer ?? "—"'>{{ connectionInfo.vpnServer ?? "—" }}</dd>
+          <dt>配置服务器</dt>
+          <dd :title='connectionInfo.vpnServer ?? "—"'><details class="server-address" @toggle="serverExpanded = ($event.target as HTMLDetailsElement).open"><summary>{{ serverExpanded ? '收起地址' : connectionInfo.vpnServer ?? '—' }}</summary><span v-if="serverExpanded">{{ connectionInfo.vpnServer ?? '—' }}</span></details></dd>
         </div>
       </dl>
 
       <TrafficMetricsPanel :metrics="availableMetrics" :show-totals="true" />
     </section>
 
-    <div class="connection-sidebar__environment" data-testid="sidebar-environment" aria-label="网络环境">
-      <span
-        class="connection-sidebar__environment-item"
-        data-testid="system-proxy-status"
-        :data-enabled="systemProxyEnabled"
-      >
-        <i class="connection-sidebar__status-dot" :class="{ 'connection-sidebar__status-dot--active': systemProxyEnabled }" aria-hidden="true" />
-        <span>系统代理</span>
-      </span>
-      <span class="connection-sidebar__environment-divider" data-testid="sidebar-environment-divider" aria-hidden="true" />
-      <span
-        class="connection-sidebar__environment-item"
-        data-testid="tun-status"
-        :data-enabled="proxyTunEnabled"
-      >
-        <i class="connection-sidebar__status-dot" :class="{ 'connection-sidebar__status-dot--active': proxyTunEnabled }" aria-hidden="true" />
-        <span>TUN</span>
-      </span>
-    </div>
   </aside>
 </template>
 
@@ -120,43 +100,13 @@ const proxyTunEnabled = computed(() => props.state.proxyTun.status === "detected
   background: var(--text-tertiary);
 }
 
-.connection-sidebar__status-pill--connected .connection-sidebar__status-dot,
-.connection-sidebar__status-dot--active {
+.connection-sidebar__status-pill--connected .connection-sidebar__status-dot {
   background: var(--state-success);
 }
 
 .connection-sidebar__core-status {
   color: var(--state-warning);
   font-size: 12px;
-}
-
-.connection-sidebar__environment {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: auto;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.connection-sidebar__environment-item {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.connection-sidebar__environment-item .connection-sidebar__status-dot {
-  width: 6px;
-  height: 6px;
-}
-
-.connection-sidebar__environment-divider {
-  width: 1px;
-  height: 14px;
-  flex: none;
-  background: var(--border-subtle);
 }
 
 .info-list {
@@ -210,14 +160,13 @@ const proxyTunEnabled = computed(() => props.state.proxyTun.status === "detected
   font-weight: 600;
 }
 
-@container product-rail (max-width: 220px) {
-  .info-row {
-    grid-template-columns: 1fr;
-    gap: 2px;
-  }
-
-  .info-row dd {
-    text-align: left;
-  }
-}
+.sidebar-section { min-height:0; overflow:auto; scrollbar-width:thin; }
+.info-row { grid-template-columns:80px minmax(0,1fr); gap:6px; }
+.info-row dd { font-size:13px; }
+.info-row dt { font-size:12px; }
+.connection-sidebar__status-pill { flex:none; }
+.server-address summary { overflow:hidden; text-overflow:ellipsis; cursor:pointer; list-style:none; }
+.server-address[open] { white-space:normal; overflow-wrap:anywhere; }
+.server-address[open] summary { color:var(--accent); white-space:normal; overflow-wrap:anywhere; }
+.server-address > span { display:block; margin-top:4px; font-size:12px; font-weight:400; }
 </style>
