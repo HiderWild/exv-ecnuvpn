@@ -16,7 +16,7 @@ codegen-units = 1
 [workspace.package]
 edition = "2024"
 rust-version = "1.96"
-license = "MIT"
+license-file = "../../../../../LICENSE"
 
 [workspace.dependencies]
 serde = { version = "1.0.229", features = ["derive"] }

@@ -7,7 +7,7 @@ exclude = ["src/platform/win32/rust", "src/platform/darwin/rust"]
 [workspace.package]
 edition = "2024"
 rust-version = "1.96"
-license = "MIT"
+license-file = "LICENSE"
 
 [workspace.dependencies]
 bytes = "1.12.1"

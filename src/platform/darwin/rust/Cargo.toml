@@ -17,7 +17,7 @@ default-members = [
 [workspace.package]
 edition = "2024"
 rust-version = "1.96"
-license = "MIT"
+license-file = "../../../../LICENSE"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

@@ -1,7 +1,7 @@
 # EXV
 
 EXV 是华东师范大学校园 VPN（ECNU VPN / aTrust 之外亦支持 Cisco 型 WebVPN）的
-开源客户端，提供 Windows 与 macOS 双平台桌面应用。
+源码公开的客户端，提供 Windows 与 macOS 双平台桌面应用。
 
 - **Windows**：Tauri 桌面应用 + 后台引擎服务，支持 TUN / 系统代理两种连接模式，
   内置校园分流路由与网关旁路。
@@ -59,5 +59,7 @@ macOS 在原生宿主准备 Rust、sccache、Node.js 与 npm，依次执行 `scr
 
 ## 许可
 
-本项目以 MIT 许可发布（见 `LICENSE`）。`runtime/win32-x64/wintun.dll` 为
+EXV 自本次变更起采用 [MITNC-1.0](LICENSE) 许可。为支持独立开发者和研究者开展研究，项目保留对 Anthropic 及许可证第 2 节所列关联方的权利。其他使用者可按许可条款使用、修改和分发 EXV。第三方组件沿用各自的许可条款。
+
+`runtime/win32-x64/wintun.dll` 为
 Wintun 官方预编译签名组件，其分发条款见同目录 `README.txt`。

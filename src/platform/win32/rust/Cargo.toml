@@ -6,7 +6,7 @@ members = ["crates/*"]
 [workspace.package]
 edition = "2024"
 rust-version = "1.96"
-license = "MIT"
+license-file = "../../../../LICENSE"
 
 [workspace.dependencies]
 log = "0.4"

@@ -5,7 +5,7 @@ version = "0.1.0"
 publish = false
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [dependencies]
 exv-vpn-data-plane = { path = "../exv-vpn-data-plane" }

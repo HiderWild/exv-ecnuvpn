@@ -5,7 +5,7 @@ description = "EXV VPN desktop UI (Tauri v2). Frontend: Vue3 + Vite + TS. UI<->c
 authors = ["HiderWild"]
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [build-dependencies]
 tauri-build = { workspace = true }
